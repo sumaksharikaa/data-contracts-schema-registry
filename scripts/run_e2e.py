@@ -49,9 +49,6 @@ def main() -> None:
     contracts = load_contracts(ROOT / "contracts")
     pay = contracts["payments.payment_initiated"]
     cust = contracts["customers.profile_updated"][0]
-    if url:  # isolate this run's subjects
-        for c in pay + [cust]:
-            c.subject = f"{c.subject}-{run}"
 
     def topic(name: str):
         return KafkaTopic(bootstrap, f"{name}-{run}") if bootstrap else FileTopic(data / "topics", name)
@@ -68,6 +65,10 @@ def main() -> None:
         [f.message for f in gate(empty, ROOT / "contracts") if f.level == "error"],
         [],
     )
+
+    if url:  # isolate this run's subjects in the shared registry (after lint, which checks folder names)
+        for c in pay + [cust]:
+            c.subject = f"{c.subject}-{run}"
 
     # ------------------------------------------------------------ produce v1 then v2
     print("\nproducers")
