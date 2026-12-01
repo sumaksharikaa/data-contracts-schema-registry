@@ -1,0 +1,55 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # the contract gate compares against the base commit
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - name: Lint code
+        run: ruff check . && ruff format --check .
+      - name: Lint contracts
+        run: python -m datacontracts lint
+      - name: Contract gate (blocks breaking or edited contracts)
+        run: python -m datacontracts gate --base-ref "${{ github.event.pull_request.base.sha || github.event.before }}"
+      - name: Catalog is up to date
+        run: python -m datacontracts catalog && git diff --exit-code docs/CATALOG.md
+      - name: Unit tests
+        run: pytest -q
+      - name: End-to-end scenario (local registry, file topics)
+        run: python scripts/run_e2e.py
+
+  confluent:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev,kafka]"
+      - name: Start Kafka + Confluent Schema Registry
+        run: docker compose up -d --wait
+      - name: Compatibility verdicts match Confluent Schema Registry
+        env:
+          SCHEMA_REGISTRY_URL: http://localhost:8081
+        run: python scripts/registry_parity.py
+      - name: End-to-end scenario on Kafka + Confluent Schema Registry
+        env:
+          SCHEMA_REGISTRY_URL: http://localhost:8081
+          KAFKA_BOOTSTRAP_SERVERS: localhost:9092
+        run: python scripts/run_e2e.py
+      - name: Logs on failure
+        if: failure()
+        run: docker compose logs --tail 100
