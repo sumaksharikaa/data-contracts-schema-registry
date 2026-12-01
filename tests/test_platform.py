@@ -68,6 +68,20 @@ def test_registry_refuses_incompatible_and_shares_ids_across_subjects(tmp_path):
     assert reg.register("other", rec(ID)) == reg.register("s", rec(ID))  # one id per distinct schema
 
 
+def test_schemas_differing_only_in_defaults_get_different_ids(tmp_path):
+    # Regression: Avro's Parsing Canonical Form drops defaults, so using it as the identity key
+    # made {x: int, default 1} reuse the id of {x: int}, losing the default (caught by the
+    # Confluent parity check in CI).
+    reg = LocalRegistry(tmp_path / "r.json")
+    plain = rec(ID, {"name": "x", "type": "int"})
+    with_default = rec(ID, {"name": "x", "type": "int", "default": 1})
+    a, b = reg.register("one", plain), reg.register("two", with_default)
+    assert a != b
+    assert reg.schema_by_id(b)["fields"][1]["default"] == 1
+    reg.set_compatibility("two", "FULL")
+    assert reg.is_compatible("two", rec(ID)) == (True, [])
+
+
 # ------------------------------------------------------------------ wire format
 def test_wire_format_round_trip_and_schema_resolution(contracts):
     v1, v2 = contracts["payments.payment_initiated"]

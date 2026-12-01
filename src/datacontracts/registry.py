@@ -14,7 +14,7 @@ import json
 from pathlib import Path
 from typing import Any, Protocol
 
-from fastavro.schema import parse_schema, to_parsing_canonical_form
+from fastavro.schema import parse_schema
 
 from datacontracts.compat import Incompatibility, check
 
@@ -35,7 +35,11 @@ class Registry(Protocol):
 
 
 def canonical(schema: dict[str, Any]) -> str:
-    return to_parsing_canonical_form(parse_schema(json.loads(json.dumps(schema)), _write_hint=False))
+    """Identity of a schema for id reuse. Avro's Parsing Canonical Form is NOT enough: it drops
+    defaults, aliases and docs, and defaults decide compatibility. Two schemas that differ only
+    in a default must get different ids."""
+    parse_schema(json.loads(json.dumps(schema)), _write_hint=False)  # validate
+    return json.dumps(schema, sort_keys=True, separators=(",", ":"))
 
 
 class LocalRegistry:
