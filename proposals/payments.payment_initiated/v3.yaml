@@ -1,0 +1,39 @@
+# A proposed v3 that the contract gate must REJECT (used by the e2e scenario and tests).
+# Three breaking changes under FULL_TRANSITIVE:
+#   - account_id renamed to acct_id with no alias   -> old data has no acct_id, no default
+#   - fee_cents widened int -> long                  -> v1/v2 consumers can't read a long as int
+#   - currency drops GBP, and the enum has no default -> GBP payments become unreadable
+subject: payments.payment_initiated
+version: 3
+status: active
+description: Proposed restructuring of the payment event.
+owner:
+  team: payments-platform
+  email: payments-platform@example.com
+compatibility: FULL_TRANSITIVE
+consumers:
+  - fraud-scoring
+  - finance-reconciliation
+  - analytics-warehouse
+
+schema:
+  type: record
+  name: PaymentInitiated
+  namespace: com.example.payments
+  fields:
+    - {name: payment_id, type: string}
+    - {name: acct_id, type: string}
+    - {name: amount_cents, type: long}
+    - {name: fee_cents, type: long, default: 0}
+    - name: currency
+      type: {type: enum, name: Currency, symbols: [USD, EUR]}
+    - name: channel
+      type: {type: enum, name: Channel, symbols: [WEB, MOBILE, BRANCH, UNKNOWN, API], default: UNKNOWN}
+    - {name: initiated_at, type: {type: long, logicalType: timestamp-millis}}
+    - {name: merchant_category, type: ["null", string], default: null}
+
+pii: {}
+quality: []
+sla:
+  freshness_minutes: 15
+  min_daily_records: 500

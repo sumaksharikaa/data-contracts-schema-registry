@@ -1,0 +1,43 @@
+subject: payments.payment_initiated
+version: 2
+status: active
+description: >
+  A customer initiated a payment. v2 adds the merchant category (optional) and the API channel.
+  v1 consumers read API payments as channel UNKNOWN (the enum default), so nobody breaks.
+owner:
+  team: payments-platform
+  email: payments-platform@example.com
+compatibility: FULL_TRANSITIVE
+consumers:
+  - fraud-scoring
+  - finance-reconciliation
+  - analytics-warehouse
+
+schema:
+  type: record
+  name: PaymentInitiated
+  namespace: com.example.payments
+  fields:
+    - {name: payment_id, type: string, doc: "PAY- followed by 10 digits"}
+    - {name: account_id, type: string}
+    - {name: amount_cents, type: long, doc: "Amount in minor units"}
+    - {name: fee_cents, type: int, default: 0}
+    - name: currency
+      type: {type: enum, name: Currency, symbols: [USD, EUR, GBP]}
+    - name: channel
+      type: {type: enum, name: Channel, symbols: [WEB, MOBILE, BRANCH, UNKNOWN, API], default: UNKNOWN}
+    - {name: initiated_at, type: {type: long, logicalType: timestamp-millis}}
+    - {name: merchant_category, type: ["null", string], default: null, doc: "ISO 18245 MCC, when known"}
+
+pii: {}
+
+quality:
+  - {field: payment_id, rule: regex, pattern: "^PAY-[0-9]{10}$"}
+  - {field: account_id, rule: regex, pattern: "^ACC[0-9]{7}$"}
+  - {field: amount_cents, rule: range, min: 1, max: 100000000}
+  - {field: fee_cents, rule: range, min: 0, max: 100000}
+  - {field: merchant_category, rule: regex, pattern: "^[0-9]{4}$"}
+
+sla:
+  freshness_minutes: 15
+  min_daily_records: 500

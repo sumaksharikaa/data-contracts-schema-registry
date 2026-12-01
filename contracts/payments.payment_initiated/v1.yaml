@@ -1,0 +1,39 @@
+subject: payments.payment_initiated
+version: 1
+status: active
+description: A customer initiated a payment. One event per payment attempt.
+owner:
+  team: payments-platform
+  email: payments-platform@example.com
+compatibility: FULL_TRANSITIVE   # every consumer, on any version, can read every producer version
+consumers:
+  - fraud-scoring
+  - finance-reconciliation
+  - analytics-warehouse
+
+schema:
+  type: record
+  name: PaymentInitiated
+  namespace: com.example.payments
+  fields:
+    - {name: payment_id, type: string, doc: "PAY- followed by 10 digits"}
+    - {name: account_id, type: string}
+    - {name: amount_cents, type: long, doc: "Amount in minor units"}
+    - {name: fee_cents, type: int, default: 0}
+    - name: currency
+      type: {type: enum, name: Currency, symbols: [USD, EUR, GBP]}
+    - name: channel
+      type: {type: enum, name: Channel, symbols: [WEB, MOBILE, BRANCH, UNKNOWN], default: UNKNOWN}
+    - {name: initiated_at, type: {type: long, logicalType: timestamp-millis}}
+
+pii: {}
+
+quality:
+  - {field: payment_id, rule: regex, pattern: "^PAY-[0-9]{10}$"}
+  - {field: account_id, rule: regex, pattern: "^ACC[0-9]{7}$"}
+  - {field: amount_cents, rule: range, min: 1, max: 100000000}
+  - {field: fee_cents, rule: range, min: 0, max: 100000}
+
+sla:
+  freshness_minutes: 15
+  min_daily_records: 500

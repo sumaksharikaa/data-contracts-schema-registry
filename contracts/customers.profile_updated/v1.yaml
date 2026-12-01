@@ -1,0 +1,40 @@
+subject: customers.profile_updated
+version: 1
+status: active
+description: A customer's profile changed (contact details, address or marketing consent).
+owner:
+  team: customer-identity
+  email: customer-identity@example.com
+compatibility: BACKWARD
+consumers:
+  - crm-sync
+  - analytics-warehouse
+
+schema:
+  type: record
+  name: ProfileUpdated
+  namespace: com.example.customers
+  fields:
+    - {name: customer_id, type: string}
+    - {name: email, type: string}
+    - {name: phone, type: ["null", string], default: null}
+    - {name: city, type: ["null", string], default: null}
+    - {name: state, type: ["null", string], default: null}
+    - {name: marketing_opt_in, type: boolean}
+    - {name: updated_at, type: {type: long, logicalType: timestamp-millis}}
+
+# Classification drives masking: consumers without PII access see a hash or a redaction.
+pii:
+  email: direct
+  phone: direct
+  city: quasi
+  state: quasi
+
+quality:
+  - {field: customer_id, rule: regex, pattern: "^CUS[0-9]{7}$"}
+  - {field: email, rule: regex, pattern: "^[^@\\s]+@[^@\\s]+\\.[a-z]{2,}$"}
+  - {field: state, rule: allowed, values: [AL, AZ, CA, CO, FL, GA, IL, MA, NC, NY, TX, WA]}
+
+sla:
+  freshness_minutes: 1440
+  min_daily_records: 50
